@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>El Escudo — Visor de lotes</title>
 <meta name="tiles" content="u/">
-<meta name="otro" content="5-lotes/|Ver la versión de 5 lotes →">
+<meta name="otro" content="5-lotes/|Ver 5 franjas →;;5-lotes-comun/|Ver 5 lotes + franja común →">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,400..700&display=swap" rel="stylesheet">
@@ -50,7 +50,7 @@ button{font:inherit;color:inherit}
  <div class="top">
   <h1 id="ttl">El Escudo</h1>
   <p id="sub">Ortofoto de dron sobre el predio, hasta el río (119,3 ha)</p>
-  <a id="otro" class="otro" hidden></a>
+  <div id="otro" class="otro" hidden></div>
   <div class="nav">
    <button id="prev" aria-label="Lote anterior">‹</button>
    <button id="all" class="sel">Todo el predio</button>
@@ -99,8 +99,8 @@ td.num,th.num{text-align:right}
 .lbl.on div{background:var(--acc);color:#fff}
 .leaflet-container{font-family:Archivo,sans-serif}
 .cl{background:none;border:0;white-space:nowrap;font:600 12px/1 Archivo,sans-serif;color:#fbf8f0;text-shadow:0 0 3px #000,0 0 2px #000,0 0 1px #000;transform:translate(-50%,-50%)}.cl-calle{font-weight:500;font-style:italic;color:#efe9dc}.cl-rio{color:#bfe0ff;font-style:italic}.cl-hito{font-size:13px;font-weight:700}
-.far .lbl{display:none}
-.otro[hidden]{display:none}.otro{display:inline-block;margin-top:6px;color:#ffd9a8;font-size:14px;font-weight:600}
+.far .lbl{display:none}.lbl-com div{background:#0f766e;color:#fff}
+.otro[hidden]{display:none}.otro{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:6px;font-size:14px;font-weight:600}.otro a{color:#ffd9a8}
 .tip{font:700 13px Archivo,sans-serif;background:#ff2d55;color:#fff;border:0;box-shadow:0 1px 4px rgba(0,0,0,.4)}.tip::before{display:none}
 .cz{font:600 11px/1 Archivo,sans-serif;color:#fff;text-shadow:0 0 3px #000,0 0 2px #000;background:none;border:0;white-space:nowrap}
 </style>
@@ -112,7 +112,7 @@ const $=s=>document.querySelector(s);
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const f1=v=>Number(v).toLocaleString('es-CL',{minimumFractionDigits:1,maximumFractionDigits:1});
 const f2=v=>Number(v).toLocaleString('es-CL',{minimumFractionDigits:2,maximumFractionDigits:2});
-const NL=()=>D.lots.length;const TP=document.querySelector('meta[name=tiles]').content||'u/';
+const NL=()=>D.lots.length;const isD=()=>!!(D.meta&&D.meta.tipo==='D');const TP=document.querySelector('meta[name=tiles]').content||'u/';
 const X0=729000,Y0=4950935,R0=0.0291408*2*64;
 const CRS=L.extend({},L.CRS.Simple,{transformation:new L.Transformation(1/R0,-X0/R0,-1/R0,Y0/R0)});
 const map=L.map('map',{crs:CRS,minZoom:-2.5,maxZoom:8,maxBounds:[[4945500,724500],[4955000,734500]],maxBoundsViscosity:.8,zoomSnap:0.25,attributionControl:false,zoomControl:true});
@@ -125,7 +125,7 @@ let D,lotLayer,labels={},cur=0,terr=null,TW=0,TH=0;
 Promise.all([fetch('datos.json').then(r=>r.json()),fetch('extra.json').then(r=>r.json()).catch(()=>null)]).then(([d,x])=>{D=d;D.X=x;init()}).catch(()=>{$('#body').innerHTML='<p>No se pudieron cargar los datos.</p>'});
 
 function init(){
- {const o=document.querySelector('meta[name=otro]').content;if(o){const [h,t]=o.split('|');const a=$('#otro');a.href=h;a.textContent=t;a.hidden=false}}
+ {const o=document.querySelector('meta[name=otro]').content;if(o){const box=$('#otro');box.hidden=false;box.innerHTML='';o.split(';;').forEach(x=>{const [h,t]=x.split('|');const a=document.createElement('a');a.href=h;a.textContent=t;box.appendChild(a)})}}
  const have=new Set(D.tiles);
  const Ortho=L.TileLayer.extend({createTile(c,done){const k=c.z+'/'+c.x+'/'+c.y;const t=document.createElement('img');t.alt='';if(have.has(k)){t.onload=()=>done(null,t);t.onerror=()=>done(null,t);t.src=TP+k+'.jpg'}else{setTimeout(()=>done(null,t),0)}return t}});
  new Ortho('',{tileSize:2048,maxNativeZoom:6,minNativeZoom:1,minZoom:-3,maxZoom:8,keepBuffer:2}).addTo(map);
@@ -139,6 +139,10 @@ function init(){
  const zl=L.layerGroup();
  D.contours.features.filter(f=>f.properties.m).forEach(f=>{const g=f.geometry;const ls=g.type==='LineString'?[g.coordinates]:g.type==='MultiLineString'?g.coordinates:[];ls.forEach(c=>{if(c.length<30)return;const p=c[Math.floor(c.length/2)];zl.addLayer(L.marker([p[1],p[0]],{interactive:false,icon:L.divIcon({className:'cz',html:f.properties.z+' m',iconSize:null})}))})});
  lotLayer=L.geoJSON(D.lotsGeo,{style:()=>sty(false),onEachFeature:(f,l)=>{l.on('click',()=>go(f.properties.lote))}}).addTo(map);
+ if(D.comun){
+  L.geoJSON(D.comun.geom,{style:{color:'#5eead4',weight:2.5,dashArray:'6 5',fillColor:'#14b8a6',fillOpacity:.22}}).bindPopup('<b>Franja común · '+f1(D.comun.ha)+' ha</b><br>Área verde (AVI) y zona inundable (ZR-1) del PRICA junto al río, incluida la llegada del puente. Queda en copropiedad de los cinco, en 40/20/20/10/10.').addTo(map);
+  L.marker(D.comun.c,{interactive:false,keyboard:false,icon:L.divIcon({className:'lbl lbl-com',html:'<div>Franja común · '+f1(D.comun.ha)+' ha</div>',iconSize:null})}).addTo(map);
+ }
  const lab=L.layerGroup().addTo(map);
  let cam=null,ciu=null,ciuLab=null;
  if(D.X){
@@ -155,7 +159,7 @@ function init(){
    .bindPopup('<b>Puente proyectado (sector Los Chochos)</b><br>Punto de cruce del informe R01: N 4.949.652 · E 729.950 (UTM 18S).<br>Luz entre bordes altos ≈ 13,45 m. Desde el sur, el acceso sube por Los Chochos ~600 m hasta calle Monreal.').addTo(map);
  }
 
- D.lots.forEach(p=>{labels[p.lote]=L.marker(p.c,{icon:L.divIcon({className:'lbl',html:'<div>'+p.lote+'</div>',iconSize:null}),keyboard:false}).on('click',()=>go(p.lote)).addTo(lab)});
+ D.lots.forEach(p=>{labels[p.lote]=L.marker(p.c,{icon:L.divIcon({className:'lbl',html:'<div>'+(isD()?p.lote+' · '+p.cuota+' %':p.lote)+'</div>',iconSize:null}),keyboard:false}).on('click',()=>go(p.lote)).addTo(lab)});
  const bind=(id,lay,extra)=>$(id).addEventListener('change',e=>{const on=e.target.checked;[lay,extra].forEach(x=>x&&(on?x.addTo(map):map.removeLayer(x)));zoomLabels()});
  bind('#tLot',lotLayer,lab);if(D.X){bind('#tCam',cam);bind('#tCiu',ciu,ciuLab)}bind('#tPen',pen);bind('#tZon',zon);bind('#tDim',dim);bind('#tCur',cur5);
  function zoomLabels(){const on=$('#tCur').checked&&map.getZoom()>=4;on?zl.addTo(map):map.removeLayer(zl)}
@@ -175,10 +179,10 @@ function show(n){
  lotLayer.eachLayer(l=>{const on=l.feature.properties.lote===n;l.setStyle(sty(on));if(on)l.bringToFront()});
  Object.entries(labels).forEach(([k,m])=>{const el=m.getElement();if(el)el.classList.toggle('on',+k===n)});
  $('#all').textContent=n?'Lote '+n+' de '+NL()+' · ver todo':'Todo el predio';
- if(!n){$('#ttl').textContent='El Escudo · '+NL()+' lotes de igual valor';$('#sub').textContent='Ortofoto de dron sobre el predio, hasta el río ('+f1(D.tot.ha)+' ha)';map.flyToBounds(HOME,{padding:[8,8],duration:.6});overview();return}
+ if(!n){$('#ttl').textContent=isD()?'El Escudo · 5 lotes + franja común':'El Escudo · '+NL()+' lotes de igual valor';$('#sub').textContent='Ortofoto de dron sobre el predio, hasta el río ('+f1(D.tot.ha)+' ha)';map.flyToBounds(HOME,{padding:[8,8],duration:.6});overview();return}
  const p=D.lots[n-1];const b=p.bbox;
  map.flyToBounds([[b[1],b[0]],[b[3],b[2]]],{padding:[30,30],duration:.6});
- $('#ttl').textContent='Lote '+n;$('#sub').textContent=f2(p.ha)+' ha · '+f2(p.valor)+' % del valor total';
+ $('#ttl').textContent='Lote '+n;$('#sub').textContent=isD()?f2(p.ha)+' ha · '+f2(p.valor)+' % del valor rural · cuota '+p.cuota+' % ('+p.duenio+', ilustrativo)':f2(p.ha)+' ha · '+f2(p.valor)+' % del valor total';
  ficha(p);
 }
 function bar(c){const t=c.reduce((a,b)=>a+b,0)||1;return '<div class="bar">'+c.map((v,i)=>'<i style="width:'+(v/t*100)+'%;background:'+CC[i]+'"></i>').join('')+'</div>'}
@@ -204,10 +208,10 @@ function overview(){
  '<div class="kpi"><div><b>'+esc(f1(t.ha))+'</b><span>ha predio</span></div><div><b>'+esc(f1(t.rur))+'</b><span>ha rurales</span></div><div><b>'+esc(f1(t.avi+t.zr))+'</b><span>ha AVI + ZR-1</span></div></div>'+
  '<table class="lst"><thead><tr><th>Lote</th><th class="num">ha</th><th class="num">útil</th><th class="num">pend.</th><th class="num">cota</th><th class="num">valor</th></tr></thead><tbody>'+
  D.lots.map(p=>'<tr data-l="'+p.lote+'"><td><button>'+p.lote+'</button></td><td class="num">'+esc(f2(p.ha))+'</td><td class="num">'+esc(f2(p.util))+'</td><td class="num">'+esc(f1(p.pend_media))+' %</td><td class="num">'+p.zmin+'–'+p.zmax+'</td><td class="num">'+esc(f2(p.valor))+' %</td></tr>').join('')+
- '</tbody></table>'+(D.X?'<p class="note"><b>Camino propuesto.</b> Recorre ~'+(D.X.caminoLargo/1000).toLocaleString('es-CL',{maximumFractionDigits:1})+' km dentro del predio y pasa por los lotes '+Object.keys(D.camL).join(', ')+'. Baja desde el deslinde norte hasta el puente proyectado en el sector Los Chochos.</p>':'')+notes();
+ (D.comun?'<tr><td>Común</td><td class="num">'+esc(f2(D.comun.ha))+'</td><td class="num">—</td><td class="num"></td><td class="num"></td><td class="num">cuotas</td></tr>':'')+'</tbody></table>'+(D.X?'<p class="note"><b>Camino propuesto.</b> Recorre ~'+(D.X.caminoLargo/1000).toLocaleString('es-CL',{maximumFractionDigits:1})+' km dentro del predio y pasa por los lotes '+Object.keys(D.camL).join(', ')+'. Baja desde el deslinde norte hasta el puente proyectado en el sector Los Chochos.</p>':'')+notes();
  $('#body').querySelectorAll('.lst tr[data-l]').forEach(r=>r.onclick=()=>go(+r.dataset.l));
 }
-function notes(){return '<p class="note"><b>Qué es y qué no es.</b> '+(NL()===20?'Los 20 lotes son el ejercicio de partición en partes de igual valor (5 % cada una) sobre todo el predio, sin franja común, con divisiones rectas y continuas (cinco franjas norte–sur, cada una partida en cuatro),':'Los 5 lotes son el ejercicio de partición en cinco partes de igual valor (20 % cada una) sobre todo el predio, sin franja común: cinco franjas norte–sur continuas, cada una desde el deslinde norte hasta el río, con divisiones rectas')+' sobre el perímetro levantado hasta el borde del río Coyhaique; no son un plano de subdivisión. «Útil» = rural con pendiente bajo 20 %. Valor ponderado: rural 0–10 % = 1,0; 10–20 % = 0,75; 20–36 % = 0,30; &gt;36 % = 0,05; AVI = 0,25; ZR-1 = 0,05.</p>'+
+function notes(){return '<p class="note"><b>Qué es y qué no es.</b> '+(isD()?'Alternativa D: la franja junto al río (área verde AVI y zona inundable ZR-1 del PRICA, '+f1(D.comun.ha)+' ha, con la llegada del puente) queda en común entre los cinco, y solo la parte rural se divide en 5 lotes según las cuotas 40/10/10/20/20, por valor. Los nombres de cada lote son ilustrativos: quién recibe qué se decide por acuerdo o sorteo. Divisiones rectas y continuas':NL()===20?'Los 20 lotes son el ejercicio de partición en partes de igual valor (5 % cada una) sobre todo el predio, sin franja común, con divisiones rectas y continuas (cinco franjas norte–sur, cada una partida en cuatro),':'Los 5 lotes son el ejercicio de partición en cinco partes de igual valor (20 % cada una) sobre todo el predio, sin franja común: cinco franjas norte–sur continuas, cada una desde el deslinde norte hasta el río, con divisiones rectas')+' sobre el perímetro levantado hasta el borde del río Coyhaique; no son un plano de subdivisión. «Útil» = rural con pendiente bajo 20 %. Valor ponderado: rural 0–10 % = 1,0; 10–20 % = 0,75; 20–36 % = 0,30; &gt;36 % = 0,05; AVI = 0,25; ZR-1 = 0,05.</p>'+
  '<p class="note"><b>Fuentes.</b> Ortofoto del dron (proyecto El Verdín, 2,9 cm/px nativa, publicada a 5,8 cm/px). Terreno y pendientes desde el LiDAR (modelo a 2 m). Zonas AVI, ZR-1 y límite de extensión desde el PRICA (lámina U-04); el bosquejo de la ciudad (calles, caminos y ríos) sale de la misma lámina. Camino propuesto y punto del puente: informe «Evaluación preliminar puente acceso predio El Escudo» (R01), figura 5 y tabla 1; el trazado del camino es aproximado, digitalizado de la figura. Vegetación leñosa estimada por color de la foto: orientativa. Coordenadas WGS84 / UTM 18S.</p>'}
 }
 </script>
